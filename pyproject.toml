@@ -1,6 +1,6 @@
 [project]
 name = "kioku"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local-first long-term memory for AI agents: verbatim archive, Japanese-aware search and provenance-backed facts"
 readme = "README.md"
 license = "MIT"
