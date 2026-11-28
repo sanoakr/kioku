@@ -1,0 +1,23 @@
+{% from "macros.html" import source_badge, summary_line %}
+{% if q %}
+  {% if note %}<p class="badge warn">{{ note }}</p>{% endif %}
+  <p class="sub">{{ results | length }} セッション · 方式 {{ used }}</p>
+  {% if results %}
+  <ul class="list">
+    {% for r in results %}
+    <li>
+      <div class="title"><a href="/ui/sessions/{{ r.session_id | urlencode }}?q={{ q | urlencode }}">{{ (r.title or '（無題）') | text }}</a></div>
+      <div class="row-meta">
+        <span>{{ r.started_at | dt }}</span>{{ source_badge(r.source) }}
+        {% if r.project %}<span>{{ r.project }}</span>{% endif %}
+        <span>{{ r.total_hits }} 件ヒット</span>
+      </div>
+      {{ summary_line(summaries.get(r.session_id) if summaries is defined else none) }}
+      {% for h in r.hits %}
+      <div class="snip"><a href="/ui/sessions/{{ r.session_id | urlencode }}?from={{ h.seq }}&q={{ q | urlencode }}#t{{ h.seq }}" class="sub">#{{ h.seq }}</a> {% if h.via == 'sem' %}<span class="badge" title="意味が近い窓">意味</span> {% endif %}{{ h.snippet | text(terms) }}</div>
+      {% endfor %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">見つかりませんでした。</p>{% endif %}
+{% endif %}

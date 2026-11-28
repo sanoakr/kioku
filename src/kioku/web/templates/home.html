@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "macros.html" import session_row, summary_line %}
+{% block title %}ホーム{% endblock %}
+{% block content %}
+<form class="home-search" action="/ui/search" method="get" role="search">
+  <input type="search" name="q" placeholder="過去の会話を検索（キーワードか、思い出せる範囲の文）" aria-label="検索" autofocus>
+  <button type="submit">検索</button>
+</form>
+
+{% if job_alerts %}
+<p class="alert">定期ジョブに問題があります: {% for j in job_alerts %}{{ j.title }}（{{ {'failed': '失敗', 'stale': '遅れ'}[j.status] }}）{{ '、' if not loop.last }}{% endfor %} · <a href="/ui/health">状態を見る →</a></p>
+{% endif %}
+
+<div class="home-grid">
+  <section>
+    <h2>最近の会話の要約 <a class="sub" href="/ui/sessions">すべて →</a></h2>
+    {% if episodes %}<ul class="list compact">
+      {% for e in episodes %}<li>
+        <div class="title"><a href="/ui/sessions/{{ e.session_id | urlencode }}">{{ e.title | text }}</a></div>
+        <div class="row-meta"><span>{{ e.last_ts | dt }}</span>{% if e.project %}<span>{{ e.project }}</span>{% endif %}</div>
+        {% if e.one_line %}<div class="summary">{{ e.one_line | text }}</div>{% endif %}
+      </li>{% endfor %}
+    </ul>{% else %}<p class="empty">要約はまだありません（`kioku episodes` で作られます）。</p>{% endif %}
+  </section>
+
+  <section>
+    <h2>未解決（プロジェクト別・直近 14 日）</h2>
+    {% if open_items %}{% for p in open_items %}
+    <div class="open-block">
+      <div class="row-meta"><strong>{{ p.project }}</strong><span>{{ p.created_at | dt }}</span><a href="/ui/sessions/{{ p.session_id | urlencode }}">会話</a></div>
+      <ul>{% for item in p.open %}<li>{{ item | text }}</li>{% endfor %}</ul>
+    </div>
+    {% endfor %}{% else %}<p class="empty">直近の要約に未解決の項目はありません。</p>{% endif %}
+
+    <h2>最近の決定 <a class="sub" href="/ui/notes?kind=decision">すべて →</a></h2>
+    {% if decisions %}<ul class="list compact">
+      {% for n in decisions %}<li><div class="title"><a href="/ui/sessions/{{ n.id | urlencode }}">{{ n.title | text }}</a></div>
+        <div class="row-meta"><span>{{ n.created_at | dt }}</span>{% if n.project %}<span>{{ n.project }}</span>{% endif %}</div></li>{% endfor %}
+    </ul>{% else %}<p class="empty">決定のノートはまだありません。</p>{% endif %}
+
+  </section>
+</div>
+
+<h2>最近のセッション <a class="sub" href="/ui/sessions">すべて →</a> <a class="sub" href="/ui/calendar">カレンダー →</a></h2>
+<ul class="list">{% for s in recent %}{{ session_row(s) }}{% endfor %}</ul>
+
+<p class="sub">セッション {{ '{:,}'.format(stats.sessions) }} · ノート {{ '{:,}'.format(stats.notes) }} · <a href="/ui/health">状態 →</a></p>
+{% endblock %}

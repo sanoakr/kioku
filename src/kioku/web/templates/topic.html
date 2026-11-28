@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "macros.html" import source_badge, graph %}
+{% set t = v.topic %}
+{% block title %}{{ t.name | text | striptags }}{% endblock %}
+{% block head %}{% include "_graph_head.html" %}{% endblock %}
+{% block content %}
+<p class="sub"><a href="/ui/topics">← 対象の一覧</a></p>
+<h1>{{ t.name | text }}</h1>
+<div class="row-meta" style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)">
+  <span class="badge">{{ t.kind | label }}</span>
+  <span>{{ t.sessions }} 会話</span>
+  <span>{{ t.first_ts | dt }} 〜 {{ t.last_ts | dt }}</span>
+  {% if v.aliases %}<span>別の書き方: {{ v.aliases | join('、') }}</span>{% endif %}
+</div>
+<p class="sub">会話の要約から自動で付けた対象です。</p>
+
+<div class="layout" style="margin-top:16px">
+  <article>
+    <h2>変化の時系列</h2>
+    {% if timeline.chains %}
+    <p class="sub">記述が有効だった期間を横棒で表します。左端が発言の日、右端が閉じた日（右端まで伸びた棒は今も有効）。
+    上の記述が閉じて、下の記述に変わりました。最後に変わったのが新しい順に {{ chains_max }} 件。棒を選ぶと出典の会話を開きます。</p>
+    <div class="gantt">
+      <div class="gantt-axis"><div class="gantt-track">
+        {% for tk in timeline.ticks %}<span class="gantt-tick" style="left:{{ tk.left }}%">{{ tk.label }}</span>{% endfor %}
+        <span class="gantt-tick gantt-now" style="left:100%">今日</span>
+      </div></div>
+      {% for chain in timeline.chains %}<div class="gantt-chain">
+        {% for r in chain %}
+        <div class="gantt-row">
+          <div class="gantt-label"><span class="badge">{{ r.type_label }}</span> <span class="{{ 'sub' if not r.live }}">{{ r.text | text }}</span></div>
+          <div class="gantt-track">
+            {% for tk in timeline.ticks %}<span class="gantt-grid" style="left:{{ tk.left }}%"></span>{% endfor %}
+            <a class="gantt-bar t-{{ r.type }}{{ ' closed' if not r.live }}" href="{{ r.href }}" style="left:{{ r.left }}%;width:{{ r.width }}%"
+               title="{{ r.start }} 〜 {{ r.end or '今日' }}"></a>
+          </div>
+        </div>
+        {% if r.how and not loop.last %}<div class="gantt-step sub">↓ {{ r.how }}（{{ r.end }}）</div>{% elif r.how %}<div class="gantt-step sub">{{ r.how }}（{{ r.end }}）</div>{% endif %}
+        {% endfor %}
+      </div>{% endfor %}
+    </div>
+    {% else %}<p class="empty">まだ変化はありません（閉じた記述がありません）。</p>{% endif %}
+    <h2>この対象のまわりの関係図</h2>
+    <p class="sub">この対象と、一緒に出てくる対象（多い順に {{ ego_neighbors }} 件）。線が太いほど一緒に出た会話が多く、線を選ぶと両方の対象が付いた記述を出します。</p>
+    {{ graph("/ui/api/graph/topic/" ~ (t.name | urlencode), layout="concentric", height=340) }}
+    <h2>会話の時系列（新しい順）</h2>
+    <ul class="list compact">
+      {% for e in v.timeline %}<li>
+        <div class="title"><a href="/ui/sessions/{{ e.session_id | urlencode }}">{{ e.title | text }}</a></div>
+        <div class="row-meta"><span>{{ e.last_ts | dt }}</span>{{ source_badge(e.source) }}{% if e.project %}<span>{{ e.project }}</span>{% endif %}</div>
+        {% if e.one_line %}<div class="summary">{{ e.one_line | text }}</div>{% endif %}
+        {% if e.open %}<details><summary class="sub">この会話の未解決（{{ e.open | length }}）</summary>
+          <ul>{% for item in e.open %}<li>{{ item | text }}</li>{% endfor %}</ul></details>{% endif %}
+      </li>{% endfor %}
+    </ul>
+  </article>
+  <aside class="side">
+    {% set current = v.claims | selectattr('valid_to', 'none') | list %}
+    {% set closed = v.claims | rejectattr('valid_to', 'none') | list %}
+    {% if current %}<h2>現在の状態（{{ current | length }}）</h2>
+    <p class="sub">会話とノートから自動で取り出した記述のうち、新しい記述に置き換えられていないもの</p>
+    <ul class="list compact">
+      {% for c in current[:60] %}<li><span class="badge">{{ c.type | claim_label }}</span> {{ c.text | text }}
+        {% for n in c.notes %}<span class="badge warn">{{ n }}</span>{% endfor %}
+        <div class="row-meta"><span>{{ c.observed_at | dt }}</span><span>{{ c.origin | label }}</span>
+          <a href="/ui/sessions/{{ c.session_id | urlencode }}{{ '#t' ~ c.seq if c.seq is not none }}">出典</a></div></li>{% endfor %}
+    </ul>{% endif %}
+    {% if closed %}<details><summary><h2 style="display:inline">履歴（置き換えられた記述 {{ closed | length }}）</h2></summary>
+    <ul class="list compact">
+      {% for c in closed[:60] %}<li><span class="badge">{{ c.type | claim_label }}</span> {{ c.text | text }}
+        <div class="row-meta"><span>{{ c.observed_at | dt }} 〜 {{ c.valid_to | dt }}</span>
+          <span>{{ closed_label(c.closed_as) }}{% if c.closed_by_text %}: {{ c.closed_by_text | text }}{% endif %}</span>
+          <a href="/ui/sessions/{{ c.session_id | urlencode }}{{ '#t' ~ c.seq if c.seq is not none }}">出典</a></div></li>{% endfor %}
+    </ul></details>{% endif %}
+    <h2>一緒に出てくる対象</h2>
+    {% if v.related %}<ul class="list compact">
+      {% for r in v.related %}<li><a href="/ui/topics/{{ r.name | urlencode }}">{{ r.name | text }}</a>
+        <span class="sub">{{ r.kind | label }} · {{ r.together }} 会話</span></li>{% endfor %}
+    </ul>{% else %}<p class="empty">ありません。</p>{% endif %}
+  </aside>
+</div>
+{% endblock %}

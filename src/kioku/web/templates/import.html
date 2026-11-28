@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}取り込み{% endblock %}
+{% block content %}
+<h1>claude.ai のエクスポートを取り込む</h1>
+<p class="sub">組織のエクスポートの zip をここに置くと、<strong>自分のアカウントの会話・プロジェクト・メモリだけ</strong>が取り込まれます。
+  他のメンバーの分は、メモリ上で読んで捨てます（ディスクにも保管庫にも書かず、zip も保存しません）。</p>
+
+{% if not configured %}
+<p class="badge warn">サーバーに自分のアカウントが設定されていません。サーバーの <span class="mono">~/.kioku/account</span> に、自分のメールアドレスか uuid を書いてください。</p>
+{% else %}
+<p class="sub">取り込む対象のアカウント: <span class="mono">{{ account }}</span></p>
+{% endif %}
+
+<div id="drop" class="dropzone {{ 'disabled' if not configured }}" tabindex="0" role="button" aria-label="エクスポートの zip を選ぶ">
+  <p><strong>zip をここにドラッグ</strong>、またはクリックして選ぶ</p>
+  <p class="sub">取り込めるのは、会話（conversations-*.zip）・プロジェクト（projects-*.zip）・メモリ（memories-*.zip）。1 つずつ置いてください</p>
+  <input id="file" type="file" accept=".zip,application/zip" hidden>
+</div>
+<div id="progress" class="progress" hidden><div id="bar"></div></div>
+<p id="status" class="sub" role="status"></p>
+<div id="result"></div>
+
+<h2>手順</h2>
+<ol class="sub">
+  <li>Primary Owner が、組織設定からエクスポートを要求する</li>
+  <li>届いたメールのリンクから、ログイン済みのブラウザでダウンロードする</li>
+  <li>この画面に zip を置く（または <span class="mono">send-claude-export.fish</span>）</li>
+</ol>
+
+<h2>取り込みの記録（件数だけ）</h2>
+{% if imports %}
+<table class="triples">
+  <tr><th>日時</th><th>ファイル</th><th>エクスポート内の会話</th><th>自分</th><th>捨てた他人の会話</th><th>プロジェクト</th><th>メモリ</th><th>追加</th></tr>
+  {% for i in imports %}
+  <tr><td>{{ i.ts | dt }}</td><td class="mono">{{ i.file }}</td><td>{{ i.conversations_in_export or 0 }}</td><td>{{ i.own or 0 }}</td>
+      <td>{{ i.skipped_other_account or 0 }}</td><td>{{ i.projects_own or 0 }}</td><td>{{ i.memories_own or 0 }}</td>
+      <td>{{ (i.sessions_added or 0) + (i.project_sessions_added or 0) + (i.memory_sessions_added or 0) }} セッション / {{ (i.turns_added or 0) + (i.project_turns_added or 0) + (i.memory_turns_added or 0) }} 発話</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="sub">まだありません。</p>{% endif %}
+
+<script>
+(() => {
+  const drop = document.getElementById("drop"), file = document.getElementById("file");
+  const status = document.getElementById("status"), result = document.getElementById("result");
+  const progress = document.getElementById("progress"), bar = document.getElementById("bar");
+  if (drop.classList.contains("disabled")) return;
+  const pick = () => file.click();
+  drop.addEventListener("click", pick);
+  drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+  ["dragenter", "dragover"].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => { if (e.dataTransfer.files[0]) send(e.dataTransfer.files[0]); });
+  file.addEventListener("change", () => { if (file.files[0]) send(file.files[0]); });
+
+  const card = (num, label) => {
+    const d = document.createElement("div"); d.className = "card";
+    const n = document.createElement("div"); n.className = "num"; n.textContent = String(num);
+    const l = document.createElement("div"); l.className = "label"; l.textContent = label;
+    d.append(n, l); return d;
+  };
+
+  function send(f) {
+    if (!/\.zip$/i.test(f.name)) { status.textContent = "zip ファイルを選んでください"; return; }
+    status.textContent = `送信中: ${f.name}（${(f.size / 1e6).toFixed(1)} MB）`;
+    result.replaceChildren(); progress.hidden = false; bar.style.width = "0%";
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/ui/import/claude-ai");
+    xhr.setRequestHeader("X-Kioku-UI", "1");
+    xhr.setRequestHeader("X-Filename", encodeURIComponent(f.name));
+    xhr.setRequestHeader("Content-Type", "application/zip");
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) bar.style.width = `${(100 * e.loaded / e.total).toFixed(0)}%`; };
+    xhr.upload.onload = () => { status.textContent = "サーバーで取り込み中…（大きいエクスポートは数十秒かかります）"; };
+    xhr.onload = () => {
+      progress.hidden = true;
+      let r = {}; try { r = JSON.parse(xhr.responseText); } catch (_) {}
+      if (xhr.status === 200) {
+        status.textContent = "取り込みました";
+        const cards = document.createElement("div"); cards.className = "cards";
+        cards.append(card(r.conversations_in_export || 0, "エクスポート内の会話"), card(r.own || 0, "自分の会話"),
+          card(r.skipped_other_account || 0, "捨てた他人の会話"), card((r.sessions_added || 0) + (r.project_sessions_added || 0) + (r.memory_sessions_added || 0), "追加したセッション"),
+          card((r.turns_added || 0) + (r.project_turns_added || 0) + (r.memory_turns_added || 0), "追加した発話"),
+          card(r.projects_own || 0, "自分のプロジェクト"), card(r.memories_own || 0, "自分のメモリ"));
+        result.append(cards);
+        if (r.warning) { const w = document.createElement("p"); w.className = "badge warn"; w.textContent = r.warning; result.append(w); }
+      } else {
+        status.textContent = `失敗しました（${xhr.status}）: ${r.detail || r.error || xhr.statusText}`;
+      }
+    };
+    xhr.onerror = () => { progress.hidden = true; status.textContent = "送信に失敗しました（ネットワーク）"; };
+    xhr.send(f);
+  }
+})();
+</script>
+{% endblock %}

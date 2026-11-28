@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "macros.html" import pager, diary_sections %}
+{% block title %}ノート{% endblock %}
+{% block content %}
+<h1>ノート</h1>
+<p class="sub">日誌（夜間バッチの自動要約とエージェントが書いたもの）・決定・メモ。訂正済みの古いノートは出しません。</p>
+<form class="filters" action="/ui/notes" method="get">
+  <select name="kind" aria-label="種類">
+    {% for value, name in [('', 'すべての種類'), ('diary', '日誌'), ('decision', '決定'), ('memo', 'メモ')] %}
+    <option value="{{ value }}" {{ 'selected' if (kind or '') == value }}>{{ name }}</option>{% endfor %}
+  </select>
+  <select name="project" aria-label="プロジェクト">
+    <option value="">すべてのプロジェクト</option>
+    {% for p, n in projects %}<option value="{{ p }}" {{ 'selected' if p == project }}>{{ p }}（{{ n }}）</option>{% endfor %}
+  </select>
+  <button type="submit">絞り込む</button>
+</form>
+{% if rows %}
+{% set ns = namespace(day='') %}
+{% for n in rows %}
+  {% set day = (n.created_at or '')[:10] %}
+  {% if day != ns.day %}{% set ns.day = day %}<h2 class="day">{{ day }}</h2>{% endif %}
+  <article class="note-card kind-{{ n.kind }}">
+    <div class="row-meta">
+      <span class="badge">{{ {'diary': '日誌', 'decision': '決定', 'memo': 'メモ'}[n.kind] }}</span>
+      <span>{{ n.created_at | dt }}</span>
+      {% if n.project %}<span>{{ n.project }}</span>{% endif %}
+      {% if 'auto-summarized' in n.tags %}<span class="sub">自動要約</span>{% endif %}
+      {% if n.supersedes %}<span class="sub">訂正: {{ n.supersedes }}</span>{% endif %}
+    </div>
+    <h3><a href="/ui/sessions/{{ n.id | urlencode }}">{{ n.title | text }}</a></h3>
+    {% if n.sections %}{{ diary_sections(n.sections) }}{% else %}<div class="body">{{ n.body | text }}</div>{% endif %}
+    {% if n.source_session %}<p class="sub"><a href="/ui/sessions/{{ n.source_session | urlencode }}">元の会話を開く →</a></p>{% endif %}
+  </article>
+{% endfor %}
+{% set base = '/ui/notes?' ~ ({'kind': kind, 'project': project} | dictsort | selectattr(1) | list | urlencode) ~ '&' %}
+{{ pager(page, total, page_size, base) }}
+{% else %}<p class="empty">ノートはまだありません。日誌は毎晩 3:00 の夜間バッチで作られます。</p>{% endif %}
+{% endblock %}

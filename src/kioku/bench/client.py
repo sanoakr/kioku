@@ -1,0 +1,86 @@
+"""候補のモデルを同じ条件で呼ぶクライアント（Ollama の /api/chat と、OpenAI 形式の /v1/chat/completions）。
+
+どちらも、考える過程（thinking）を切り、温度を低く固定し、JSON はプロンプトで指示する（エンジンによって
+構造化出力の対応が違うので、形式の失敗も測る対象にする）。時間とトークン数を毎回記録する。
+"""
+from __future__ import annotations
+
+import json
+import time
+import urllib.error
+import urllib.request
+from dataclasses import asdict, dataclass
+from typing import Any
+
+REQUEST_TIMEOUT_S = 3600
+TEMPERATURE = 0.1
+SEED = 42
+MAX_OUTPUT_TOKENS = 4096
+DEFAULT_NUM_CTX = 32768
+NS_PER_S = 1e9
+
+
+@dataclass
+class Reply:
+    content: str
+    seconds: float
+    prompt_tokens: int | None = None
+    output_tokens: int | None = None
+    prompt_seconds: float | None = None
+    output_seconds: float | None = None
+    load_seconds: float | None = None
+
+    def stats(self) -> dict[str, Any]:
+        d = asdict(self)
+        d.pop("content")
+        return d
+
+
+class BenchClient:
+    def __init__(self, engine: str, url: str, model: str, num_ctx: int = DEFAULT_NUM_CTX) -> None:
+        if engine not in ("ollama", "openai"):
+            raise ValueError("engine は ollama か openai")
+        self.engine, self.url, self.model, self.num_ctx = engine, url.rstrip("/"), model, num_ctx
+
+    def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        req = urllib.request.Request(f"{self.url}{path}", json.dumps(payload).encode(), {"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_S) as res:
+            return json.load(res)
+
+    def chat(self, system: str, user: str) -> Reply:
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        start = time.monotonic()
+        if self.engine == "ollama":
+            body = self._post("/api/chat", {
+                "model": self.model, "stream": False, "think": False, "keep_alive": "30m", "messages": messages,
+                "options": {"temperature": TEMPERATURE, "seed": SEED, "num_ctx": self.num_ctx, "num_predict": MAX_OUTPUT_TOKENS},
+            })
+            return Reply(
+                content=body["message"]["content"], seconds=time.monotonic() - start,
+                prompt_tokens=body.get("prompt_eval_count"), output_tokens=body.get("eval_count"),
+                prompt_seconds=(body.get("prompt_eval_duration") or 0) / NS_PER_S or None,
+                output_seconds=(body.get("eval_duration") or 0) / NS_PER_S or None,
+                load_seconds=(body.get("load_duration") or 0) / NS_PER_S or None,
+            )
+        body = self._post("/v1/chat/completions", {
+            "model": self.model, "stream": False, "think": False, "messages": messages,
+            "temperature": TEMPERATURE, "seed": SEED, "max_tokens": MAX_OUTPUT_TOKENS,
+        })
+        usage = body.get("usage") or {}
+        return Reply(content=body["choices"][0]["message"].get("content") or "", seconds=time.monotonic() - start,
+                     prompt_tokens=usage.get("prompt_tokens"), output_tokens=usage.get("completion_tokens"))
+
+
+class CallError(RuntimeError):
+    pass
+
+
+def call(client: BenchClient, system: str, user: str, retries: int = 2) -> Reply:
+    last: Exception | None = None
+    for attempt in range(retries + 1):
+        try:
+            return client.chat(system, user)
+        except (urllib.error.URLError, TimeoutError, KeyError, json.JSONDecodeError) as exc:
+            last = exc
+            time.sleep(10 * (attempt + 1))
+    raise CallError(str(last))

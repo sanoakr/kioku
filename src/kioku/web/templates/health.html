@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}状態{% endblock %}
+{% block content %}
+<h1>状態</h1>
+<h2>定期ジョブ</h2>
+{% set job_labels = {'ok': '正常', 'failed': '失敗', 'stale': '遅れ', 'unknown': '記録なし'} %}
+<table class="triples">
+  <tr><th>ジョブ</th><th>状態</th><th>最後に動いた時刻</th><th>終了コード</th><th>予定の間隔</th></tr>
+  {% for j in h.jobs %}
+  <tr><td>{{ j.title }} <span class="sub mono">{{ j.label }}</span></td>
+      <td>{% if j.status == 'ok' %}{{ job_labels[j.status] }}{% else %}<span class="badge warn">{{ job_labels[j.status] }}</span>{% endif %}</td>
+      <td>{{ j.last_run | dt }}</td>
+      <td class="mono">{{ j.last_exit if j.last_exit is not none else '—' }}</td>
+      <td>{{ (j.interval_seconds // 3600) ~ ' 時間' if j.interval_seconds >= 3600 else (j.interval_seconds // 60) ~ ' 分' }}</td></tr>
+  {% if j.err_tail %}<tr><td colspan="5" class="snip mono">{{ j.err_tail | text }}</td></tr>{% endif %}
+  {% endfor %}
+</table>
+<p class="sub">「遅れ」は予定の間隔の 2 倍を過ぎても動いていないもの。ログは <span class="mono">~/Library/Logs/kioku/</span>。</p>
+<h2>MCP の使われ方（直近 {{ usage_days }} 日）</h2>
+{% if usage.calls %}
+<table class="triples">
+  <tr><th>ツール</th><th>回数</th><th>応答時間の中央値</th><th>最大</th></tr>
+  {% for name, t in usage.tools.items() %}<tr><td class="mono">{{ name }}</td><td>{{ t.calls }}</td><td>{{ t.median_ms }} ms</td><td>{{ t.max_ms }} ms</td></tr>{% endfor %}
+</table>
+<p class="sub">検索 {{ usage.searches }} 回のうち、結果のセッションを 30 分以内に開いたもの {{ usage.searches_opened }} 回
+  {% if usage.zero_result_queries %}· 0 件だった問い: {% for q, n in usage.zero_result_queries[:5] %}<span class="mono">{{ q }}</span>{{ '（' ~ n ~ ' 回）' if n > 1 }}{{ '、' if not loop.last }}{% endfor %}{% endif %}
+  · 詳しくはサーバーで <span class="mono">kioku usage</span></p>
+{% else %}<p class="sub">記録はまだありません（MCP のツールと、セッション開始時の引き継ぎの呼び出しを記録します）。</p>{% endif %}
+
+<h2>会話ログを送ってきたマシン</h2>
+<table class="kv">
+  {% for m in hosts %}
+  <tr><th class="mono">{{ m.host }}</th><td>{{ m.sessions }} セッション · 最新の会話 {{ m.latest_session | dt }} · 最後の受信 {{ (m.last_received | dt) if m.last_received else '（再起動後は未受信）' }}</td></tr>
+  {% endfor %}
+</table>
+<p class="sub">claude.ai のエクスポートの最後の取り込み: {{ (last_export | dt) if last_export else 'なし' }} · <a href="/ui/import">取り込む →</a></p>
+<h2>保管庫（正本）</h2>
+<table class="kv">
+  <tr><th>元データ</th><td>{{ '{:,}'.format(h.blobs) }} 件</td></tr>
+  <tr><th>台帳（sources.jsonl）</th><td>{{ '{:,}'.format(h.ledger_rows) }} 行</td></tr>
+  {% if h.kg_events %}<tr><th>移行の記録（kg-events.jsonl、mempalace から）</th><td>{{ '{:,}'.format(h.kg_events) }} 件</td></tr>{% endif %}
+  <tr><th>取り除きの記録（purges.jsonl）</th><td>{{ h.purges }} 件</td></tr>
+  <tr><th>最新のバックアップ</th><td>{{ h.latest_backup or '（見つからない）' }}</td></tr>
+</table>
+<h2>索引（派生）</h2>
+<table class="kv">
+  <tr><th>DB の大きさ</th><td>{{ h.db_mb }} MB</td></tr>
+  <tr><th>セッション / 発話</th><td>{{ '{:,}'.format(h.sessions) }} / {{ '{:,}'.format(h.turns) }}</td></tr>
+  <tr><th>意味検索の窓</th><td>{{ '{:,}'.format(h.windows) }}（{{ h.embed_model or '未作成' }}）</td></tr>
+  <tr><th>語彙索引の変換規則</th><td class="mono">{{ h.tokenizer }}</td></tr>
+</table>
+{% endblock %}

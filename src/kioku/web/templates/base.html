@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}kioku{% endblock %} · kioku</title>
+  <link rel="icon" type="image/svg+xml" href="/ui/static/favicon.svg">
+  <link rel="stylesheet" href="{{ asset('style.css') }}">
+  <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  {% set nav = request.url.path %}
+  <header class="topbar">
+    <a class="brand" href="/ui/">kioku</a>
+    <nav class="nav">
+      <a href="/ui/sessions" class="{{ 'active' if nav.startswith('/ui/sessions') }}">セッション</a>
+      <a href="/ui/search" class="{{ 'active' if nav.startswith('/ui/search') }}">検索</a>
+      <a href="/ui/topics" class="{{ 'active' if nav.startswith('/ui/topics') }}">対象</a>
+      <a href="/ui/notes" class="{{ 'active' if nav.startswith('/ui/notes') }}">ノート</a>
+      <a href="/ui/calendar" class="{{ 'active' if nav.startswith('/ui/calendar') }}">カレンダー</a>
+      <a href="/ui/overview" class="{{ 'active' if nav.startswith('/ui/overview') }}">全体</a>
+      <a href="/ui/import" class="{{ 'active' if nav.startswith('/ui/import') }}">取り込み</a>
+      <a href="/ui/health" class="{{ 'active' if nav.startswith('/ui/health') }}">状態{% if job_alerts %}<span class="nav-alert" title="定期ジョブに問題があります">!</span>{% endif %}</a>
+    </nav>
+    {% if not nav.startswith('/ui/search') and not nav.startswith('/ui/login') %}
+    <form class="topsearch" action="/ui/search" method="get" role="search">
+      <input type="search" name="q" placeholder="検索（日本語の 2 文字の語も可）" value="{{ q if q is defined else '' }}" aria-label="検索">
+    </form>
+    {% endif %}
+    {% if not nav.startswith('/ui/login') %}<a class="logout sub" href="/hibi/" title="hibi（メールとカレンダーから、タスクと予定）">hibi →</a>
+    <a class="sub" href="https://github.com/sanoakr/kioku/blob/main/README.ja.md" target="_blank" rel="noopener" title="GitHub の README（日本語）">GitHub ↗</a>
+    <a class="sub" href="/ui/logout">ログアウト</a>{% endif %}
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

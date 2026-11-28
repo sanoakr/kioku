@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "macros.html" import options %}
+{% block title %}検索{% endblock %}
+{% block content %}
+<h1>検索</h1>
+<form class="filters" action="/ui/search" hx-get="/ui/search" hx-target="#results" hx-push-url="true"
+      hx-trigger="submit, input changed delay:400ms from:#q, change from:select, change from:input[type=date]">
+  <input id="q" type="search" name="q" value="{{ q }}" placeholder="キーワードか、思い出せる範囲の文" style="min-width:320px" autofocus>
+  <select name="mode" aria-label="方式">
+    {% for value, name in [('auto', '自動（語彙 + 意味）'), ('hybrid', '語彙 + 意味'), ('lex', '語彙のみ'), ('sem', '意味のみ')] %}
+    <option value="{{ value }}" {{ 'selected' if value == mode }}>{{ name }}</option>{% endfor %}
+  </select>
+  <select name="source" aria-label="ソース">{{ options(facets.source, f.source, 'すべてのソース', labelled=true) }}</select>
+  <select name="project" aria-label="プロジェクト">{{ options(facets.project, f.project, 'すべてのプロジェクト') }}</select>
+  <label>期間 <input type="date" name="since" value="{{ f.since or '' }}"> 〜 <input type="date" name="until" value="{{ f.until or '' }}"></label>
+  <span class="loading">検索中…</span>
+</form>
+<p class="sub">4 文字までの日本語は連続する語として、5 文字以上は文として探します。意味検索は、言い換えた表現にも当たります。</p>
+<div id="results">{% include "_results.html" %}</div>
+{% endblock %}

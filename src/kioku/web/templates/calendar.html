@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}カレンダー{% endblock %}
+{% block content %}
+<h1>カレンダー</h1>
+<p class="sub">日ごとのセッション数（色の濃さ）とノート数。日付を選ぶと、その日のセッションを開きます。</p>
+<div class="cal-nav">
+  <a href="/ui/calendar?month={{ cal.prev }}">← 前の月</a>
+  <strong>{{ cal.label }}</strong>
+  <a href="/ui/calendar?month={{ cal.next }}">次の月 →</a>
+  <span class="sub">セッション {{ cal.total_sessions }} · ノート {{ cal.total_notes }}</span>
+</div>
+<table class="calendar">
+  <thead><tr>{% for w in ['月', '火', '水', '木', '金', '土', '日'] %}<th>{{ w }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for week in cal.weeks %}<tr>
+    {% for d in week %}{% if d %}
+    <td class="lv{{ d.level }}{{ ' today' if d.today }}">
+      <a href="/ui/sessions?since={{ d.date }}&until={{ d.date }}" title="{{ d.date }}: セッション {{ d.sessions }} · ノート {{ d.notes }}">
+        <span class="d">{{ d.day }}</span>
+        {% if d.sessions %}<span class="n">{{ d.sessions }}</span>{% endif %}
+        {% if d.notes %}<span class="notes" aria-label="ノート {{ d.notes }} 件">✎{{ d.notes }}</span>{% endif %}
+      </a>
+    </td>
+    {% else %}<td class="empty-day"></td>{% endif %}{% endfor %}
+  </tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

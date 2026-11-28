@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "macros.html" import source_badge, diary_sections %}
+{% set s = v.session %}
+{% block title %}{{ (s.title or (v.summary and v.summary.title) or '（無題）') | text | striptags }}{% endblock %}
+{% block content %}
+<p class="sub"><a href="/ui/sessions">← セッション一覧</a></p>
+<h1>{% if s.title %}{{ s.title | text }}{% elif v.summary and v.summary.title %}<span class="auto-title" title="会話に題が無いので、自動の要約の題を出しています">{{ v.summary.title | text }}</span>{% else %}（無題）{% endif %}</h1>
+<div class="row-meta" style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)">
+  <span>{{ s.started_at | dt }} 〜 {{ s.ended_at | dt }}</span>
+  {{ source_badge(s.source) }}
+  {% if s.project %}<span>{{ s.project }}</span>{% endif %}
+  {% if s.host %}<span class="mono">{{ s.host }}</span>{% endif %}
+  <span>{{ s.turn_count }} 発話</span>
+</div>
+{% if v.topics %}<div class="row-meta" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+  <span class="sub">対象:</span>
+  {% for t in v.topics %}<a class="badge" href="/ui/topics/{{ t.name | urlencode }}" title="{{ t.kind | label }}">{{ t.name | text }}</a>{% endfor %}
+</div>{% endif %}
+{% if v.summary %}
+<section class="summary-card">
+  {% if v.summary.kind == 'episode' %}
+  <h2>要約 <span class="sub" title="{{ v.summary.generator }}">自動の要約（{{ v.summary.created_at | dt }}）。誤りがあれば訂正のノートで直す</span></h2>
+  <p><strong>{{ v.summary.title | text }}</strong>{% if v.summary.one_line %} — {{ v.summary.one_line | text }}{% endif %}</p>
+  {% else %}
+  <h2>要約 <span class="sub">日誌（{{ v.summary.created_at | dt }}）· <a href="/ui/sessions/{{ v.summary.note_id | urlencode }}">日誌を開く</a></span></h2>
+  <p>{{ v.summary.title | text }}</p>
+  {% endif %}
+  {{ diary_sections(v.summary) }}
+</section>
+{% endif %}
+{% if q %}<p class="sub">「{{ q }}」をハイライト中 · <a href="/ui/sessions/{{ s.id | urlencode }}">解除</a></p>{% endif %}
+
+<div class="layout" style="margin-top:16px">
+  <article>
+    {% if v.start %}<p class="sub">発話 {{ v.start }} 以降を表示 · <a href="/ui/sessions/{{ s.id | urlencode }}">最初から</a></p>{% endif %}
+    {% for t in v.turns %}
+      {% if t.role in ('tool_call', 'tool_result') %}
+      <details class="tool">
+        <summary>{{ t.role | label }} · {{ t.text | first_line | text }}{% if '\n' in t.text %} …（{{ t.text.count('\n') + 1 }} 行）{% endif %}</summary>
+        <div class="body">{{ t.text | text(terms) }}</div>
+      </details>
+      {% else %}
+      <div class="turn {{ t.role }}" id="t{{ t.seq }}">
+        <div class="who">{{ t.role | label }} <span class="sub">#{{ t.seq }} · {{ t.ts | dt }}</span></div>
+        <div class="body">{{ t.text | text(terms) }}</div>
+      </div>
+      {% endif %}
+    {% endfor %}
+    {% if v.next_start is not none %}
+    <p class="pager"><a href="/ui/sessions/{{ s.id | urlencode }}?from={{ v.next_start }}{{ '&q=' ~ (q | urlencode) if q }}">続きを読む（発話 {{ v.next_start }} 以降）→</a></p>
+    {% endif %}
+  </article>
+
+  <aside class="side">
+    {% if v.claims %}<section>
+      <h3>この会話の記述（{{ v.claims | length }}）</h3>
+      <p class="sub">会話から自動で取り出した記述。引用は原文にあるものだけ</p>
+      <ul>{% for c in v.claims %}<li><span class="badge">{{ c.type | claim_label }}</span>
+        {% if c.seq is not none %}<a href="#t{{ c.seq }}">{{ c.text | text }}</a>{% else %}{{ c.text | text }}{% endif %}
+        {% if c.valid_to %}<span class="badge">{{ closed_label(c.closed_as) }}（{{ c.valid_to | dt }}）</span>{% endif %}
+        {% for n in c.notes %}<span class="badge warn">{{ n }}</span>{% endfor %}</li>{% endfor %}</ul>
+    </section>{% endif %}
+  </aside>
+</div>
+{% endblock %}

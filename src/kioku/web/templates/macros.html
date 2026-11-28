@@ -1,0 +1,58 @@
+{% macro source_badge(source) -%}
+<span class="badge src-{{ source }}">{{ source | label }}</span>
+{%- endmacro %}
+
+{% macro session_row(s) -%}
+<li>
+  <div class="title"><a href="/ui/sessions/{{ s.id | urlencode }}">{% if s.title %}{{ s.title | text }}{% elif s.auto_title %}<span class="auto-title" title="会話に題が無いので、自動の要約の題を出しています">{{ s.auto_title | text }}</span>{% else %}（無題）{% endif %}</a></div>
+  <div class="row-meta">
+    <span>{{ s.started_at | dt }}</span>
+    {{ source_badge(s.source) }}
+    {% if s.project %}<span>{{ s.project }}</span>{% endif %}
+    {% if s.host %}<span class="mono">{{ s.host }}</span>{% endif %}
+    <span>{{ s.turn_count }} 発話</span>
+  </div>
+</li>
+{%- endmacro %}
+
+{% macro pager(page, total, page_size, base) -%}
+{% set last = ((total - 1) // page_size) + 1 if total else 1 %}
+<div class="pager">
+  {% if page > 1 %}<a href="{{ base }}page={{ page - 1 }}">← 前へ</a>{% endif %}
+  <span>{{ page }} / {{ last }}（{{ total }} 件）</span>
+  {% if page < last %}<a href="{{ base }}page={{ page + 1 }}">次へ →</a>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro options(items, selected, all_label, labelled=false) -%}
+<option value="">{{ all_label }}</option>
+{% for value, count in items %}
+<option value="{{ value }}" {{ 'selected' if value == selected }}>{{ value | label if labelled else value }}（{{ count }}）</option>
+{% endfor %}
+{%- endmacro %}
+
+{% macro graph(src, layout='cose', height=520, hint='ノードや線を選ぶと詳細を表示します。ドラッグで移動、ホイールで拡大縮小') -%}
+<div class="graph" data-graph-src="{{ src }}" data-layout="{{ layout }}" style="--graph-h:{{ height | int }}px">
+  <div class="graph-canvas" role="img" aria-label="関係図（同じ内容を下の表でも表示）"></div>
+  <div class="graph-side">
+    <div class="graph-tools"><button type="button" data-graph-fit>全体を表示</button><span class="graph-status sub">読み込み中…</span></div>
+    <div class="graph-panel"><p class="sub">{{ hint }}</p></div>
+  </div>
+</div>
+{%- endmacro %}
+
+{% set DIARY_LABELS = [('did', 'やったこと'), ('decisions', '決めたこと'), ('learned', '分かったこと'), ('open', '未解決・次にやること')] %}
+
+{% macro diary_sections(sections) -%}
+<dl class="diary">
+  {% for key, name in DIARY_LABELS %}{% if sections[key] %}
+  <dt>{{ name }}</dt>
+  <dd><ul>{% for item in sections[key] %}<li>{{ item | text }}</li>{% endfor %}</ul></dd>
+  {% endif %}{% endfor %}
+</dl>
+{%- endmacro %}
+
+{% macro summary_line(sm) -%}
+{% if sm %}<div class="summary"><span class="badge" title="{{ '自動の要約' if sm.kind == 'episode' else '日誌' }}">要約</span>
+  {{ sm.title | text }}{% if sm.one_line %} — {{ sm.one_line | text }}{% elif sm.did %} — {{ sm.did | join(' / ') | text }}{% endif %}</div>{% endif %}
+{%- endmacro %}

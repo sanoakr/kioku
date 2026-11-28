@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}対象{% endblock %}
+{% block content %}
+<h1>対象</h1>
+<p class="sub">会話の要約から自動で取り出した対象（{{ counts.topics }} 件、{{ counts.tagged_sessions }} 会話）。会話の多い順。</p>
+<form class="filters" method="get" action="/ui/topics" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">
+  <input type="search" name="q" value="{{ tq }}" placeholder="名前で絞り込む" aria-label="名前で絞り込む">
+  <select name="kind" aria-label="種類">
+    <option value="">すべての種類</option>
+    {% for k in kinds %}<option value="{{ k }}" {{ 'selected' if k == kind }}>{{ k | label }}</option>{% endfor %}
+  </select>
+  <button type="submit">絞り込む</button>
+</form>
+{% if rows %}
+<ul class="list compact">
+  {% for t in rows %}<li>
+    <div class="title"><a href="/ui/topics/{{ t.name | urlencode }}">{{ t.name | text }}</a></div>
+    <div class="row-meta"><span class="badge">{{ t.kind | label }}</span><span>{{ t.sessions }} 会話</span>
+      <span>{{ t.first_ts | dt }} 〜 {{ t.last_ts | dt }}</span></div>
+  </li>{% endfor %}
+</ul>
+{% else %}<p class="empty">対象はまだありません（`kioku topics` で作られます）。</p>{% endif %}
+{% endblock %}

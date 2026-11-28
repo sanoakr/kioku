@@ -1,0 +1,33 @@
+[project]
+name = "kioku"
+version = "0.1.0"
+description = "Local-first long-term memory for AI agents: verbatim archive, Japanese-aware search and provenance-backed facts"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "SANO Akira", email = "sano@maica.org" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=2.12.0",
+    "jinja2>=3.1.6",
+    "mcp>=2.3.0",
+    "pyyaml>=6.0.3",
+    "sqlite-vec>=0.1.9",
+    "starlette>=1.10.0",
+    "uvicorn>=0.54.0",
+]
+
+[project.scripts]
+kioku = "kioku:main"
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "pytest>=9.2.0",
+]

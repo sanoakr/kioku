@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "macros.html" import graph %}
+{% block title %}全体{% endblock %}
+{% block head %}{% include "_graph_head.html" %}{% endblock %}
+{% block content %}
+<h1>全体</h1>
+<p class="sub">会話から自動で作った対象と記述から組み立てています。状態は、{{ active_days }} 日以内に会話があれば「動いている」、
+最後の会話が {{ active_days }}〜{{ stalled_days }} 日前で生きている未解決が残れば「止まっている」、それ以外は「休んでいる」。
+生きている未解決は、{{ live_days }} 日以内か、その対象の直近 3 会話から出たものです。</p>
+
+<h2>全体の関係図</h2>
+<p class="sub">{{ min_sessions }} つ以上の会話に出た対象を、一緒に出た会話の数（{{ min_together }} 以上）でつないでいます。線が太いほど、一緒に出た会話が多い組です。
+オレンジはプロジェクト、四角は機材。線を選ぶと、両方の対象が付いた記述を出します。ダブルクリックで対象のページへ。</p>
+{{ graph('/ui/api/graph/overview', 'cose', 640) }}
+
+{% set labels = {'active': '動いている', 'stalled': '止まっている', 'resting': '休んでいる'} %}
+{% for kind, heading in [('project', 'プロジェクト'), ('machine', '機材')] %}
+<h2>{{ heading }}（{{ rows[kind] | length }}）</h2>
+{% if rows[kind] %}
+<div class="table-scroll"><table class="triples">
+  <thead><tr class="sub"><th>名前</th><th>状態</th><th>最後の会話</th><th>直近 {{ live_days }} 日の会話</th><th>会話の数</th><th>生きている未解決</th></tr></thead>
+  <tbody>
+  {% for r in rows[kind] %}
+  <tr>
+    <td><a href="/ui/topics/{{ r.name | urlencode }}">{{ r.name | text }}</a></td>
+    <td><span class="badge {{ 'warn' if r.status == 'stalled' }}">{{ labels[r.status] }}</span></td>
+    <td>{{ r.last }}</td><td>{{ r.recent }}</td><td>{{ r.sessions }}</td><td>{{ r.open }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="empty">ありません。</p>{% endif %}
+{% endfor %}
+<p class="sub">会話が 1 つだけのプロジェクトと機材（{{ rows.hidden }} 件）は出していません。</p>
+
+
+
+{% endblock %}

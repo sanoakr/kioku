@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "macros.html" import session_row, pager, options %}
+{% block title %}セッション{% endblock %}
+{% block content %}
+<h1>セッション</h1>
+<form class="filters" action="/ui/sessions" method="get">
+  <select name="source" aria-label="ソース">{{ options(facets.source, f.source, 'すべてのソース', labelled=true) }}</select>
+  <select name="project" aria-label="プロジェクト">{{ options(facets.project, f.project, 'すべてのプロジェクト') }}</select>
+  <select name="host" aria-label="マシン">{{ options(facets.host, f.host, 'すべてのマシン') }}</select>
+  <label>期間 <input type="date" name="since" value="{{ f.since or '' }}"> 〜 <input type="date" name="until" value="{{ f.until or '' }}"></label>
+  <label title="定時巡回などの自動実行（~/.kioku/daily-exclude の project。プロジェクトを選んだときは常に出します）と、Claude の応答もツールの呼び出しも無い会話（/clear だけなど）"><input type="checkbox" name="routine" value="1" {{ 'checked' if f.routine }}> 自動実行と中身の無い会話も出す</label>
+  <button type="submit">絞り込む</button>
+</form>
+{% if rows %}
+<ul class="list">{% for s in rows %}{{ session_row(s) }}{% endfor %}</ul>
+{% set base = '/ui/sessions?' ~ (f | dictsort | selectattr(1) | list | urlencode) ~ '&' %}
+{{ pager(page, total, page_size, base) }}
+{% else %}<p class="empty">該当するセッションがありません。</p>{% endif %}
+{% endblock %}

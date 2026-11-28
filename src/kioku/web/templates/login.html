@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}ログイン{% endblock %}
+{% block content %}
+<h1>ログイン</h1>
+<p class="sub">kioku のトークンを入力してください。Tailscale のユーザー識別で入れるユーザーは、入力は要りません。</p>
+{% if failed %}<p class="badge warn">トークンが違います</p>{% endif %}
+<form method="post" action="/ui/login?next={{ next | urlencode }}" class="filters">
+  <input type="password" name="token" autocomplete="current-password" placeholder="トークン" style="min-width:320px" autofocus>
+  <button type="submit">ログイン</button>
+</form>
+{% endblock %}
