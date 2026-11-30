@@ -173,7 +173,13 @@ else
     end
 end
 if test -f $token_file
-    set -l mode (stat -f '%Lp' $token_file 2>/dev/null; or stat -c '%a' $token_file 2>/dev/null)
+    # BSD（macOS）と GNU（Linux）で stat の書き方が違う。GNU の -f はファイルシステムの情報を出すので、OS で分ける
+    set -l mode
+    if test (uname) = Darwin
+        set mode (stat -f '%Lp' $token_file 2>/dev/null)
+    else
+        set mode (stat -c '%a' $token_file 2>/dev/null)
+    end
     test "$mode" = 600; and _ok "$token_file の権限は 600"; or _ng "$token_file の権限が $mode（600 にする: chmod 600 $token_file）"
 end
 
