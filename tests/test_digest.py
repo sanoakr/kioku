@@ -177,3 +177,56 @@ def test_digest_stops_starting_calls_after_until(con, tmp_path):
     cache = episodes.StepCache(tmp_path / "d.jsonl")
     stats = digest.run(con, FakeBackend([]), cache, now=lambda: NOW, until=NOW)
     assert (stats.sessions, stats.written, stats.stopped_early) == (1, 0, True)
+
+
+def test_cli_backend_falls_over_to_the_next_token_on_limit(tmp_path, monkeypatch, capsys):
+    team, pro = tmp_path / "claude-token", tmp_path / "claude-token-pro"
+    team.write_text("tok-team\n")
+    pro.write_text("tok-pro\n")
+    used = []
+    limited = {"tok-team"}
+
+    def fake_run(cmd, input, capture_output, text, env, timeout, cwd):
+        tok = env["CLAUDE_CODE_OAUTH_TOKEN"]
+        used.append(tok)
+        if tok in limited:
+            out = {"result": "You've hit your weekly limit · resets 5pm (Asia/Tokyo) · out of usage credits", "is_error": True}
+            return subprocess.CompletedProcess(cmd, 1, json.dumps(out), "")
+        return subprocess.CompletedProcess(cmd, 0, json.dumps({"result": tok, "is_error": False}), "")
+
+    monkeypatch.setattr(digest.subprocess, "run", fake_run)
+    backend = digest.CliBackend([team, pro], tmp_path / "cfg", "claude-test", claude="claude")
+    assert backend.complete("系", "本文")[0] == "tok-pro"
+    assert backend.complete("系", "本文")[0] == "tok-pro"  # 止まったトークンは同じプロセスでは使わない
+    assert used == ["tok-team", "tok-pro", "tok-pro"]
+    err = capsys.readouterr().err
+    assert "claude-token " in err and "tok-team" not in err
+    limited.add("tok-pro")
+    with pytest.raises(digest.LLMError, match="weekly limit"):
+        backend.complete("系", "本文")
+    with pytest.raises(digest.LLMError, match="どのトークンも"):
+        backend.complete("系", "本文")
+
+
+def test_cli_backend_other_errors_keep_the_token(tmp_path, monkeypatch):
+    token = tmp_path / "claude-token"
+    token.write_text("tok\n")
+
+    def fake_run(cmd, input, capture_output, text, env, timeout, cwd):
+        return subprocess.CompletedProcess(cmd, 1, json.dumps({"result": "prompt is too long", "is_error": True}), "")
+
+    monkeypatch.setattr(digest.subprocess, "run", fake_run)
+    backend = digest.CliBackend([token, tmp_path / "unused"], tmp_path / "cfg", "claude-test", claude="claude")
+    with pytest.raises(digest.LLMError, match="too long"):
+        backend.complete("系", "本文")
+    assert backend.dead == set()
+
+
+def test_claude_token_files_add_spares_from_the_same_folder(tmp_path, monkeypatch):
+    from kioku.config import Settings
+
+    primary = tmp_path / "claude-token"
+    for name in ("claude-token", "claude-token-pro", "claude-token-b", "other"):
+        (tmp_path / name).write_text("x")
+    monkeypatch.setenv("KIOKU_CLAUDE_TOKEN_FILE", str(primary))
+    assert [p.name for p in Settings().claude_token_files] == ["claude-token", "claude-token-b", "claude-token-pro"]

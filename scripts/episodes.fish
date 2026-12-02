@@ -7,7 +7,7 @@
 #
 # 環境変数: KIOKU_HOME（~/.kioku）、KIOKU_DIGEST_MAX_MINUTES（要約に使う時間の上限、既定 120 分。過ぎたら新しい会話に入らずに止め、続きは次の晩）、
 #           KIOKU_TOPICS_MAX_MINUTES（対象に使う時間の上限、既定 60 分）、KIOKU_LINKS_MAX_MINUTES（置き換えの判定の上限、既定 60 分）、
-#           KIOKU_DAILY_MAX_MINUTES（日ごとのまとめの上限、既定 20 分）、KIOKU_CLAUDE_TOKEN_FILE（既定 ~/.config/kioku/claude-token）、
+#           KIOKU_DAILY_MAX_MINUTES（日ごとのまとめの上限、既定 20 分）、KIOKU_CLAUDE_TOKEN_FILE（既定 ~/.config/kioku/claude-token。同じフォルダの claude-token-* は上限のときの予備）、
 #           KIOKU_REVIEW_MAX_MINUTES（対象ごとの整理の上限、既定 30 分）
 # LLM の出力は derived/ のキャッシュ（digest-steps.jsonl・topic-steps.jsonl）と索引の表にだけ書き、保管庫（正本）には書かない。
 

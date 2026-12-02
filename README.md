@@ -176,7 +176,7 @@ A daily job at 3:00 (`scripts/episodes.fish`) runs the stages below in order (th
 
 After these stages, `kioku daily` writes a daily digest for each of the last three days from that day's summaries and still-open decisions and open items: what was done (one line per theme), items waiting on the owner (at most five), and decisions worth checking (at most three, preferring ones flagged as possibly conflicting). Every item points back to its claim by `claim_key`. A day is regenerated only when its input changes. Conversations whose project matches a pattern in `~/.kioku/daily-exclude` (one `fnmatch` pattern per line) are counted but not sent, and are hidden from the UI's session list by default. Other services read the digests from `GET /v1/daily`.
 
-Daily Claude calls go through `claude -p` with a Claude Code subscription token (`claude setup-token`). A full rebuild uses the Messages API through a gateway such as LiteLLM (`--backend gateway`; set the gateway URL in `KIOKU_LLM_GATEWAY_URL`).
+Daily Claude calls go through `claude -p` with a Claude Code subscription token (`claude setup-token`), stored in `~/.config/kioku/claude-token`. Files named `claude-token-<name>` in the same folder act as spares: when a token hits a usage limit (5-hour, weekly, or usage credits) or fails authentication, the same request is retried with the next spare in name order. A full rebuild uses the Messages API through a gateway such as LiteLLM (`--backend gateway`; set the gateway URL in `KIOKU_LLM_GATEWAY_URL`).
 
 ### Supersession
 

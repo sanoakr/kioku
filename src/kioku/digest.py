@@ -21,6 +21,8 @@ import re
 import shutil
 import sqlite3
 import subprocess
+import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -48,6 +50,12 @@ CACHE_FILE = "digest-steps.jsonl"
 MAX_TOKENS = 16000
 REQUEST_TIMEOUT_S = 900
 CLI_TIMEOUT_S = 900
+# 上限（5 時間・週・使用量のクレジット）か認証で止まったときの文言。このときは次のトークンでやり直す
+CLI_SWITCH_RE = re.compile(
+    r"hit your [a-z0-9 -]*limit|usage limit|limit reached|out of usage credits|rate[ _-]?limit|\b429\b"
+    r"|invalid api key|oauth token has expired|authentication_error|\b401\b|please run /login",
+    re.IGNORECASE,
+)
 MAX_REASON_CHARS = 400  # 失敗の理由を残す長さの上限
 # 文脈を縮めたときに Claude Code が書く自動の要約（user の発話として記録される）。オーナーの発言ではないので印を付けて渡す
 COMPACTION_MARK = "This session is being continued from a previous conversation"
@@ -136,17 +144,45 @@ class GatewayBackend:
 
 
 class CliBackend:
-    """Claude Code の `claude -p` をサブスクのトークンで呼ぶ。ツール・MCP・設定・フックを読ませない。"""
+    """Claude Code の `claude -p` をサブスクのトークンで呼ぶ。ツール・MCP・設定・フックを読ませない。
 
-    def __init__(self, token_file: Path, config_dir: Path, model: str = DEFAULT_MODEL, claude: str | None = None) -> None:
-        self.model, self.token_file, self.config_dir = model, token_file, config_dir
+    トークンは複数を順に使える（team → pro など）。上限か認証で止まったトークンは、このプロセスのあいだ使わず、
+    次のトークンで同じ依頼をやり直す。それ以外の失敗ではトークンを替えない。
+    """
+
+    def __init__(self, token_file: Path | list[Path], config_dir: Path, model: str = DEFAULT_MODEL, claude: str | None = None) -> None:
+        self.token_files = [token_file] if isinstance(token_file, Path) else list(token_file)
+        self.model, self.config_dir = model, config_dir
         self.claude = claude or shutil.which("claude") or "claude"
+        self.dead: set[Path] = set()
+        self._lock = threading.Lock()
 
     def complete(self, system: str, user: str) -> tuple[str, dict[str, Any]]:
+        last: LLMError | None = None
+        for token_file in self.token_files:
+            with self._lock:
+                if token_file in self.dead:
+                    continue
+            try:
+                return self._complete_with(token_file, system, user)
+            except LLMError as exc:
+                if not CLI_SWITCH_RE.search(str(exc)):
+                    raise
+                with self._lock:
+                    if token_file not in self.dead:
+                        self.dead.add(token_file)
+                        # 運用の記録（launchd の err ログに残る）。トークンの中身は出さず、ファイルの名前だけ
+                        sys.stderr.write(f"kioku: Claude のトークン {token_file.name} が上限か認証で使えない、次を使う\n")
+                last = exc
+        if last is not None:
+            raise last
+        raise LLMError("cli: どのトークンも上限か認証で使えない")
+
+    def _complete_with(self, token_file: Path, system: str, user: str) -> tuple[str, dict[str, Any]]:
         self.config_dir.mkdir(parents=True, exist_ok=True)
         env = {k: v for k, v in os.environ.items() if not k.startswith("ANTHROPIC_")}  # API キーや接続先があるとサブスクにならない
         env["CLAUDE_CONFIG_DIR"] = str(self.config_dir)
-        env["CLAUDE_CODE_OAUTH_TOKEN"] = self.token_file.read_text(encoding="utf-8").strip()
+        env["CLAUDE_CODE_OAUTH_TOKEN"] = token_file.read_text(encoding="utf-8").strip()
         cmd = [self.claude, "-p", "--model", self.model, "--tools", "", "--strict-mcp-config", "--setting-sources", "",
                "--system-prompt", system, "--output-format", "json", "--max-turns", "1", "--no-session-persistence"]
         try:
@@ -156,7 +192,7 @@ class CliBackend:
         try:
             out = json.loads(res.stdout)
         except json.JSONDecodeError as exc:
-            raise LLMError(f"cli: 応答が JSON でない（終了コード {res.returncode}）: {res.stderr[-300:]}") from exc
+            raise LLMError(f"cli: 応答が JSON でない（終了コード {res.returncode}）: {(res.stderr or res.stdout)[-300:]}") from exc
         if out.get("is_error"):
             raise LLMError(f"cli: {str(out.get('result'))[:300]}")
         usage = out.get("usage") or {}

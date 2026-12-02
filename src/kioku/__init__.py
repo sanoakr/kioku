@@ -461,7 +461,7 @@ def _cmd_digest(settings: Settings, args: argparse.Namespace) -> int:
         if args.backend == "gateway":
             backend = digest.GatewayBackend(settings.llm_gateway_url, settings.llm_gateway_key_file, args.model)
         else:
-            backend = digest.CliBackend(settings.claude_token_file, settings.claude_config_dir, args.model)
+            backend = digest.CliBackend(settings.claude_token_files, settings.claude_config_dir, args.model)
 
         def show(session_id, out) -> None:
             print(f"{_now():%H:%M:%S} {session_id} {out['summary'].get('title', '')}", file=sys.stderr, flush=True)
@@ -496,7 +496,7 @@ def _cmd_links(settings: Settings, args: argparse.Namespace) -> int:
         if args.backend == "gateway":
             backend = digest.GatewayBackend(settings.llm_gateway_url, settings.llm_gateway_key_file, args.model)
         else:
-            backend = digest.CliBackend(settings.claude_token_file, settings.claude_config_dir, args.model)
+            backend = digest.CliBackend(settings.claude_token_files, settings.claude_config_dir, args.model)
 
         def show(row) -> None:
             print(f"{_now():%H:%M:%S} {row['output']['relation']} {row['output']['confidence']:.2f}", file=sys.stderr, flush=True)
@@ -537,7 +537,7 @@ def _cmd_review(settings: Settings, args: argparse.Namespace) -> int:
         if args.backend == "gateway":
             backend = digest.GatewayBackend(settings.llm_gateway_url, settings.llm_gateway_key_file, args.model)
         else:
-            backend = digest.CliBackend(settings.claude_token_file, settings.claude_config_dir, args.model)
+            backend = digest.CliBackend(settings.claude_token_files, settings.claude_config_dir, args.model)
 
         def show(name, out) -> None:
             print(f"{_now():%H:%M:%S} {name}: 閉じる案 {len(out['close'])}", file=sys.stderr, flush=True)
@@ -573,7 +573,7 @@ def _cmd_daily(settings: Settings, args: argparse.Namespace) -> int:
         if args.backend == "gateway":
             backend = digest.GatewayBackend(settings.llm_gateway_url, settings.llm_gateway_key_file, args.model)
         else:
-            backend = digest.CliBackend(settings.claude_token_file, settings.claude_config_dir, args.model)
+            backend = digest.CliBackend(settings.claude_token_files, settings.claude_config_dir, args.model)
 
         def show(day, out) -> None:
             print(f"{_now():%H:%M:%S} {day} done={len(out['done'])} pending={len(out['pending'])} decisions={len(out['decisions'])}",
