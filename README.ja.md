@@ -176,7 +176,7 @@ Claude アプリ（ブラウザ・デスクトップ・スマホ）のチャッ�
 
 このあとに、`kioku daily` が直近 3 日分の日ごとのまとめを作ります。材料は、その日の要約と、まだ閉じていない決定と未解決です。中身は、やったこと（テーマごとに 1 行）、オーナーの返事待ち（最大 5 件）、確認したい決定（最大 3 件。食い違いの可能性があるものを優先）です。どの項目も `claim_key` で元の記述を指します。入力が変わった日だけ作り直します。`~/.kioku/daily-exclude`（1 行 1 つの `fnmatch` のパターン）に project が合う会話は、件数だけ数えて中身は送りません。UI のセッションの一覧でも、既定では隠します。ほかのサービスは `GET /v1/daily` で読みます。
 
-毎日の Claude の呼び出しは Claude Code のサブスクリプションのトークン（`claude setup-token`）で `claude -p` を通します。全件の作り直しは LiteLLM などのゲートウェイ経由の Messages API で行います（`--backend gateway`。ゲートウェイの URL は `KIOKU_LLM_GATEWAY_URL` に書きます）。
+毎日の Claude の呼び出しは Claude Code のサブスクリプションのトークン（`claude setup-token`）で `claude -p` を通します。トークンは `~/.config/kioku/claude-token` に置きます。同じフォルダに `claude-token-<名前>` を置くと予備になり、上限（5 時間・週・使用量のクレジット）か認証で止まったとき、名前の順に次のトークンでやり直します。全件の作り直しは LiteLLM などのゲートウェイ経由の Messages API で行います（`--backend gateway`。ゲートウェイの URL は `KIOKU_LLM_GATEWAY_URL` に書きます）。
 
 ### 置き換え
 

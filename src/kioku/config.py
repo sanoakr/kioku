@@ -68,6 +68,14 @@ class Settings:
         return Path(os.environ.get("KIOKU_CLAUDE_TOKEN_FILE", DEFAULT_CLAUDE_TOKEN_FILE)).expanduser()
 
     @property
+    def claude_token_files(self) -> list[Path]:
+        """順に使うトークン。主のトークンの後に、同じフォルダの `<主の名前>-*`（名前の順）を予備として続ける。
+        上限で止まったら次を使う（digest.CliBackend）。例: claude-token（team）、claude-token-pro（pro）。"""
+        primary = self.claude_token_file
+        spares = sorted(p for p in primary.parent.glob(primary.name + "-*") if p.is_file())
+        return [primary, *spares]
+
+    @property
     def claude_config_dir(self) -> Path:
         """`claude -p` 用の空の設定フォルダ（ユーザーの設定・フック・CLAUDE.md を読ませない）。"""
         return self.home / "claude-config"
