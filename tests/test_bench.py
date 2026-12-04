@@ -131,3 +131,21 @@ def test_pairs_stats_counts_wrong_closes():
     assert s["close_decision"] == 0.75  # 閉じるかどうかは p1・p3・p4（出力なし = 閉じない）が正しく、p2 が誤り
     assert s["wrong_close"] == 1
     assert s["failed"] == 1
+
+
+def test_client_think_payload(monkeypatch: pytest.MonkeyPatch) -> None:
+    from kioku.bench import client as bc
+
+    sent: list[dict] = []
+
+    def fake_post(self, path: str, payload: dict) -> dict:  # type: ignore[no-untyped-def]
+        sent.append(payload)
+        return {"message": {"content": "ok", "thinking": "考えた"}}
+
+    monkeypatch.setattr(bc.BenchClient, "_post", fake_post)
+    assert bc.BenchClient("ollama", "http://x", "m").chat("s", "u").content == "ok"
+    assert bc.BenchClient("ollama", "http://x", "m", think="high").chat("s", "u").content == "ok"
+    assert sent[0]["think"] is False and sent[0]["options"]["num_predict"] == bc.MAX_OUTPUT_TOKENS
+    assert sent[1]["think"] == "high" and sent[1]["options"]["num_predict"] == bc.THINK_MAX_OUTPUT_TOKENS
+    with pytest.raises(ValueError):
+        bc.BenchClient("openai", "http://x", "m", think="high")

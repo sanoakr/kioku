@@ -9,7 +9,7 @@ from datetime import datetime
 from ..config import Settings
 from ..store import connect
 from . import check, evalset, run
-from .client import DEFAULT_NUM_CTX
+from .client import DEFAULT_NUM_CTX, THINK_LEVELS
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -28,6 +28,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--num-ctx", type=int, default=DEFAULT_NUM_CTX)
     r.add_argument("--pair-prompt", choices=("v1", "v2"), default="v1", help="組の判定のプロンプトの版")
     r.add_argument("--pairs-file", default="pairs.jsonl", help="評価セットの中の判定の組のファイル名（例: pairs-holdout.jsonl）")
+    r.add_argument("--think", choices=THINK_LEVELS, help="Ollama のモデルに思考させる深さ（既定は思考なし）")
+    r.add_argument("--max-output", type=int, help="出力の上限（トークン。指定しなければ思考ありは広く、思考なしは今まで）。いつも考えるモデル用")
     sub.add_parser("check", help="機械で測れるものを集計する")
     a = p.parse_args(argv)
 
@@ -42,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
         bad = [t for t in tasks if t not in run.TASKS]
         if bad:
             p.error(f"不明な作業: {bad}")
-        return run.main(a.engine, a.url, a.model, tasks, [b for b in a.buckets.split(",") if b] or None, a.limit, a.label, a.num_ctx, a.pair_prompt, a.pairs_file)
+        return run.main(a.engine, a.url, a.model, tasks, [b for b in a.buckets.split(",") if b] or None, a.limit, a.label, a.num_ctx, a.pair_prompt, a.pairs_file, a.think, a.max_output)
     print(json.dumps(check.report(), ensure_ascii=False, indent=1))
     return 0
 

@@ -17,6 +17,10 @@ TEMPERATURE = 0.1
 SEED = 42
 MAX_OUTPUT_TOKENS = 4096
 DEFAULT_NUM_CTX = 32768
+# 思考あり（Ollama の think に深さを渡す）は、思考の分も出力に数えるので上限を広げ、Qwen の推奨のサンプリングにする
+THINK_MAX_OUTPUT_TOKENS = 32768
+THINK_OPTIONS = {"temperature": 1.0, "top_p": 0.95, "top_k": 20}
+THINK_LEVELS = ("low", "medium", "high", "xhigh", "max")
 NS_PER_S = 1e9
 
 
@@ -37,10 +41,15 @@ class Reply:
 
 
 class BenchClient:
-    def __init__(self, engine: str, url: str, model: str, num_ctx: int = DEFAULT_NUM_CTX) -> None:
+    def __init__(self, engine: str, url: str, model: str, num_ctx: int = DEFAULT_NUM_CTX, think: str | None = None,
+                 max_output: int | None = None) -> None:
         if engine not in ("ollama", "openai"):
             raise ValueError("engine は ollama か openai")
-        self.engine, self.url, self.model, self.num_ctx = engine, url.rstrip("/"), model, num_ctx
+        if think is not None and (engine != "ollama" or think not in THINK_LEVELS):
+            raise ValueError(f"think は ollama でだけ、{THINK_LEVELS} のどれか")
+        self.engine, self.url, self.model, self.num_ctx, self.think = engine, url.rstrip("/"), model, num_ctx, think
+        # 指定が無ければ、思考ありは広い上限、思考なしは今までの上限（いつも考えるモデルは広げて測る）
+        self.max_output = max_output or (THINK_MAX_OUTPUT_TOKENS if think else MAX_OUTPUT_TOKENS)
 
     def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         req = urllib.request.Request(f"{self.url}{path}", json.dumps(payload).encode(), {"Content-Type": "application/json"})
@@ -51,9 +60,13 @@ class BenchClient:
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         start = time.monotonic()
         if self.engine == "ollama":
+            if self.think:
+                options = {**THINK_OPTIONS, "seed": SEED, "num_ctx": self.num_ctx, "num_predict": self.max_output}
+            else:
+                options = {"temperature": TEMPERATURE, "seed": SEED, "num_ctx": self.num_ctx, "num_predict": self.max_output}
             body = self._post("/api/chat", {
-                "model": self.model, "stream": False, "think": False, "keep_alive": "30m", "messages": messages,
-                "options": {"temperature": TEMPERATURE, "seed": SEED, "num_ctx": self.num_ctx, "num_predict": MAX_OUTPUT_TOKENS},
+                "model": self.model, "stream": False, "think": self.think or False, "keep_alive": "30m", "messages": messages,
+                "options": options,
             })
             return Reply(
                 content=body["message"]["content"], seconds=time.monotonic() - start,

@@ -124,13 +124,14 @@ def _ollama_memory(client: BenchClient) -> int | None:
 
 
 def main(engine: str, url: str, model: str, tasks: list[str], buckets: list[str] | None, limit: int | None,
-         label: str | None, num_ctx: int, pair_prompt: str = "v1", pairs_file: str = "pairs.jsonl") -> int:
-    client = BenchClient(engine, url, model, num_ctx=num_ctx)
+         label: str | None, num_ctx: int, pair_prompt: str = "v1", pairs_file: str = "pairs.jsonl", think: str | None = None,
+         max_output: int | None = None) -> int:
+    client = BenchClient(engine, url, model, num_ctx=num_ctx, think=think, max_output=max_output)
     out_dir = runs_dir() / (label or model_slug(model))
     out_dir.mkdir(parents=True, exist_ok=True)
     meta_path = out_dir / "meta.json"
     meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
-    meta.update({"model": model, "engine": engine, "url": url, "num_ctx": num_ctx, "prompt_version": prompts.PROMPT_VERSION, "pair_prompt": pair_prompt, "pairs_file": pairs_file,
+    meta.update({"model": model, "engine": engine, "url": url, "num_ctx": num_ctx, "prompt_version": prompts.PROMPT_VERSION, "pair_prompt": pair_prompt, "pairs_file": pairs_file, "think": think, "max_output": getattr(client, "max_output", None),
                  "host": socket.gethostname(), "updated_at": datetime.now().astimezone().isoformat(timespec="seconds")})
     meta.setdefault("started_at", meta["updated_at"])
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=1))
