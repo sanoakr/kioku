@@ -76,7 +76,8 @@ class BenchClient:
                 load_seconds=(body.get("load_duration") or 0) / NS_PER_S or None,
             )
         body = self._post("/v1/chat/completions", {
-            "model": self.model, "stream": False, "think": False, "messages": messages,
+            # Splash などは think を見ず、reasoning_effort で思考を切る
+            "model": self.model, "stream": False, "think": False, "reasoning_effort": "none", "messages": messages,
             "temperature": TEMPERATURE, "seed": SEED, "max_tokens": MAX_OUTPUT_TOKENS,
         })
         usage = body.get("usage") or {}
