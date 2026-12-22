@@ -1016,6 +1016,26 @@ LLM の質に強く依存する層（記述・置き換え）は、評価（機�
 
   考えさせると誤って閉じるのは減るが、閉じ損ねと書式の失敗が増える。llm-jp-4.1 は他の測定と同時に回したので、速さは単独より遅い（単独で 33B 約 15、A3B 約 38 tok/s）
 
+  **その後の候補（2026-12-22、v2 だけ、lethe の Ollama 0.40.25）**：Muse Glimmer 1.5（30B）、Mistral 5 Nano（95B-A7B）、Qwen4 の dflash2 版を、
+  MLX（nvfp4）と GGUF で比べた。考えるのは各モデルの既定の深さ（Muse は `xhigh`）。どれも `qwen3.8:27b` に届かない
+
+  | モデル | v2 正解率 | v2 誤って閉じた | v2 閉じ損ねた（失敗を含む） | 出力 tok/s |
+  |---|---|---|---|---|
+  | `qwen3.8:27b`（本番、再掲） | **0.95** | 2 | 0 | 68 |
+  | `muse-glimmer-1.5:30b-nvfp4`（MLX） | 0.82 | 1 | 7 | 66 |
+  | `muse-glimmer-1.5:30b-nvfp4`（`xhigh`） | 0.82 | 2 | 7 | 81 |
+  | `muse-glimmer-1.5:30b-q4_K`（GGUF） | 0.83 | 2 | 7 | 40 |
+  | `muse-glimmer-1.5:30b-q4_K`（`xhigh`） | 0.83 | 2 | 7 | 52 |
+  | `muse-glimmer-1.5:30b-mlx-bf16` | 0.82 | 2 | 7 | 29 |
+  | `mistral-5-nano:95b-a7b-nvfp4`（MLX） | 0.83 | 2 | 7 | 90 |
+  | `mistral-5-nano:95b-a7b-q4_K_M`（GGUF） | 0.80 | 2 | 7 | 76 |
+  | `mistral-5-nano:95b-a7b-mlx-bf16`（中身は mxfp4） | 0.82 | 2 | 7 | 41 |
+  | `qwen4:35b-a3b-dflash2-nvfp4`（MLX） | 0.82 | 10 | 0 | 130 |
+
+  Muse と Mistral は、量子化や考える深さを変えても閉じ損ねが 7 のまま変わらない。Qwen4 は dflash2 版でも、12/4 の版と同じく誤って閉じるのが多い（Q8_0 は 9）。
+  同じモデルなら MLX の nvfp4 は GGUF より出力が速く（Muse で約 1.6 倍）、正解率はほぼ同じ。`qwen4:latest` は、Mac では dflash2-nvfp4 と同じもの。
+  Mistral と Qwen4 の考える版は、測る途中で打ち切った（思考なしで届かず、Muse では考えても変わらなかったため）
+
 ## 10. mempalace からの移行
 
 kioku は、先行して使っていた mempalace の drawer と KG を取り込めるが（`src/kioku/adapters/mempalace*.py`）、これは移行のための手段で、
